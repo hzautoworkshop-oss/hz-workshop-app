@@ -413,4 +413,18 @@ const ask=(b,label)=>{if(b.textContent===label)return false;b.dataset.l=b.textCo
 $('#pl').addEventListener('click',e=>{const b=e.target;if(!b.dataset.wo)return;if(!canW())return msg('Only admin or manager can write off stock.');const p=prods.find(x=>x.id===b.dataset.wo);if(ask(b,+p.stock_qty>0?'Confirm: lose '+ +p.stock_qty+'?':'Confirm?'))return;run([p],b)});
 $('#woz').onclick=e=>{const b=e.target;if(!canW())return msg('Only admin or manager can write off stock.');const l=prods.filter(p=>+p.stock_qty===0);if(!l.length)return msg('No zero-stock items.');if(ask(b,'Confirm write off of '+l.length+' items?'))return;b.textContent=b.dataset.l;run(l,b)}}
 </script>
+<script>
+{const may=st=>st!=='Cancelled'&&(role==='admin'||(role==='manager'&&st!=='Closed'));
+function addEdit(){document.querySelectorAll('#jl .c').forEach(c=>{if(c.querySelector('[data-ed]'))return;const no=c.querySelector('b')?.textContent,st=c.textContent.match(/\[([^\]]+)\]/)?.[1];if(!may(st))return;const b=document.createElement('button');b.type='button';b.dataset.ed=no;b.textContent='Edit';c.append(b)})}
+new MutationObserver(addEdit).observe($('#jl'),{childList:true});
+$('#jl').addEventListener('click',async e=>{const b=e.target,card=b.closest('.c');
+if(b.dataset.ed){const{data:j,error}=await db.from('job_cards').select('id,status,odometer_km,technician_name').eq('job_no',b.dataset.ed).single();if(error)return msg(why(error));
+const{data:iv,error:ie}=await db.from('invoices').select('id').eq('job_card_id',j.id).limit(1);if(ie)return msg(why(ie));const billed=iv.length>0;
+if(billed&&role!=='admin')return msg('This job is already invoiced. Only an admin can correct the mileage.');
+card.querySelector('[data-box]')?.remove();const d=document.createElement('div');d.dataset.box=j.id;
+d.innerHTML=`<label>Mileage (km)<input type="number" min="0" data-km value="${j.odometer_km??''}"></label>${billed?'<small>Invoiced job: only mileage can be changed.</small>':`<label>Technician<input data-tech value="${esc(j.technician_name)}"></label>`}<button type="button" class="go" data-save>Save changes</button> <button type="button" data-x>Close</button>`;card.append(d);return}
+const box=b.closest('[data-box]');if(!box)return;if('x' in b.dataset)return box.remove();
+if('save' in b.dataset){const km=box.querySelector('[data-km]').value,t=box.querySelector('[data-tech]'),o={odometer_km:km===''?null:+km};if(t)o.technician_name=t.value.trim()||null;b.disabled=true;
+const{error}=await db.from('job_cards').update(o).eq('id',box.dataset.box).select('id').single();b.disabled=false;if(error)return msg(why(error));msg('Job card updated.');loadJobs();loadInv()}})}
+</script>
 <script>start();</script></html>
